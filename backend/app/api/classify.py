@@ -69,7 +69,6 @@ def classify(
 @router.post("/explain", response_model=LlmExplainResponse)
 def llm_explain(
     body: LlmExplainRequest,
-    _user=Depends(require_viewer),
 ):
     """Advisory LLM explanation for a log entry.
 
