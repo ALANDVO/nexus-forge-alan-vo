@@ -30,9 +30,21 @@ _PUBLIC_PEM = _public_key.public_bytes(
     format=serialization.PublicFormat.SubjectPublicKeyInfo,
 ).decode()
 
-# JWKS format for the public key
+# JWKS format for the public key (cryptography-based, compatible with jwt 1.4.0)
 import json
-_jwk_dict = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(_public_key))
+from base64 import urlsafe_b64encode
+
+def _b64url(data):
+    return urlsafe_b64encode(data).rstrip(b'=').decode()
+
+public_numbers = _public_key.public_numbers()
+modulus = public_numbers.n
+exponent = public_numbers.e
+
+_jwk_dict = {
+    "n": _b64url(modulus.to_bytes((modulus.bit_length() + 7) // 8, 'big')),
+    "e": _b64url(exponent.to_bytes((exponent.bit_length() + 7) // 8, 'big')),
+}
 _JWKS = {
     "keys": [
         {
@@ -66,7 +78,17 @@ def _make_token(claims: dict[str, Any], kid: str = "test-key-1") -> str:
         "nonce": "test-nonce",
     }
     default_claims.update(claims)
-    return jwt.encode(default_claims, _PRIVATE_PEM, algorithm="RS256", headers={"kid": kid})
+    # jwt 1.4.0: use JWT().encode() with a JWK, algorithm passed as keyword
+    from jwt.jwk import RSAJWK
+    from cryptography.hazmat.primitives.asymmetric import rsa as _rsa
+
+    # Build JWK from _private_key (RS256 requires a private key JWK for signing)
+    # jwt 1.4.0: RSAJWK needs a private key object; _private_key.private_numbers().private_key() works
+    priv_numbers = _private_key.private_numbers()
+    jwk = RSAJWK(priv_numbers.private_key())
+
+    jwt_obj = jwt.JWT()
+    return jwt_obj.encode(default_claims, jwk, alg="RS256", optional_headers={"kid": kid})
 
 
 class MockJWKSClient:
