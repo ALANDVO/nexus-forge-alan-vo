@@ -351,3 +351,10 @@ def explain(log_text: str, classifier_result: Optional[tuple] = None, timeout: O
         return provider.explain(log_text, classifier_result, timeout)
     except ProviderError as exc:
         return f"[LLM advisory: {exc}]"
+
+
+# ---------------------------------------------------------------------------
+# Auto-register OpenAI-Compatible provider when key configured and httpx available
+# ---------------------------------------------------------------------------
+if settings.llm.is_configured and OpenAICompatibleAdapter is not None and "openai-compatible" not in _PROVIDERS:
+    register_provider("openai-compatible", lambda: OpenAICompatibleAdapter())

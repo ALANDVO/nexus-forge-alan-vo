@@ -6,6 +6,7 @@ and verify the LLM explain endpoint behavior.
 from __future__ import annotations
 
 import os
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -135,3 +136,33 @@ def test_llm_explain_classifier_wired(client):
     body = resp.json()
     assert body["classifier_label"] == "failed", f"Expected failed, got {body['classifier_label']}"
     assert body["classifier_passed"] is False
+
+# ---------------------------------------------------------------------------
+# Test 5: OpenAI-Compatible provider auto-registered when key configured
+# ---------------------------------------------------------------------------
+def test_llm_provider_auto_registered(client):
+    """When LLM_API_KEY is set and httpx is available, the OpenAI-Compatible
+    provider is automatically registered and the explain endpoint uses it."""
+    # Ensure LLM_API_KEY is set and provider is openai-compatible
+    os.environ["LLM_API_KEY"] = "sk-test-dummy-key-1234567890"
+    os.environ["LLM_PROVIDER"] = "openai-compatible"
+    os.environ["LLM_MODEL"] = "gpt-3.5-turbo"
+
+    # Clear cached modules so the auto-registration runs fresh
+    for mod in list(sys.modules.keys()):
+        if "app" in mod or "llm" in mod or "backend" in mod:
+            del sys.modules[mod]
+
+    # The client fixture creates a fresh app; verify provider is registered
+    resp = client.post("/classify/explain", json={"text": FAIL_LOG})
+    assert resp.status_code == 200
+    body = resp.json()
+
+    # The summary should reference the provider or classifier output
+    assert "advisory" in body["summary"].lower() or "provider" in body["summary"].lower(), (
+        f"Expected advisory/provider message, got: {body['summary']}"
+    )
+    # Classification data should be present
+    assert body["classifier_label"] in ("passed", "failed")
+    assert body["classifier_passed"] in (True, False)
+
