@@ -10,10 +10,14 @@ continue-implementation
 
 ### continue-implementation — Continue implementation and resolve known failures
 
-Status: in_progress
+Status: done
 
 Acceptance:
 - Run checks, fix failures, and implement the next planned feature
+
+Implementation: `backend/tests/test_auth.py (jwt 2.x fix)`, `backend/app/llm/adapters.py (openai-compatible provider)`
+
+Tests: `tests/test_auth.py (all 33 auth tests)`, `tests/test_llm.py (all 5 LLM tests)`
 
 ---
 
