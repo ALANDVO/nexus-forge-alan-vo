@@ -78,17 +78,20 @@ def _make_token(claims: dict[str, Any], kid: str = "test-key-1") -> str:
         "nonce": "test-nonce",
     }
     default_claims.update(claims)
-    # jwt 1.4.0: use JWT().encode() with a JWK, algorithm passed as keyword
-    from jwt.jwk import RSAJWK
+    # jwt 2.x: use jwt.encode() with PEM private key directly
     from cryptography.hazmat.primitives.asymmetric import rsa as _rsa
 
-    # Build JWK from _private_key (RS256 requires a private key JWK for signing)
-    # jwt 1.4.0: RSAJWK needs a private key object; _private_key.private_numbers().private_key() works
-    priv_numbers = _private_key.private_numbers()
-    jwk = RSAJWK(priv_numbers.private_key())
-
-    jwt_obj = jwt.JWT()
-    return jwt_obj.encode(default_claims, jwk, alg="RS256", optional_headers={"kid": kid})
+    priv_pem = _private_key.private_bytes(
+        serialization.Encoding.PEM,
+        serialization.PrivateFormat.PKCS8,
+        serialization.NoEncryption(),
+    ).decode()
+    return jwt.encode(
+        default_claims,
+        priv_pem,
+        algorithm="RS256",
+        headers={"kid": kid},
+    )
 
 
 class MockJWKSClient:
